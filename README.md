@@ -23,7 +23,7 @@ Full-stack TypeScript runtime combining an Express HTTP/API gateway, Vite SPA bu
 Open an integrated terminal at the repository root and install the dependency tree:
 
 ```bash
-npm install
+npm install --legacy-peer-deps --include=dev
 ```
 
 ### 2. Environment Matrix (`.env`)
@@ -83,7 +83,7 @@ npm run build
 npm start
 ```
 
-Target endpoint: `http://localhost:3000` (health probe: `GET /api/health`).
+The process remains active in the foreground; target **`http://localhost:3000`** directly (health probe: `GET /api/health`).
 
 ---
 
@@ -129,6 +129,7 @@ Target endpoint: `http://localhost:3000` (health probe: `GET /api/health`).
   npm run lint && npm run build
   ```
 - **Common Faults**:
+  - *Windows PowerShell `PSSecurityException` (`npm.ps1` blocked)*: Switch terminal profile to Command Prompt (`cmd`), invoke `npm.cmd`/`npx.cmd`, or execute `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force`.
   - *Connection / Pool Fault on Boot*: Confirm PostgreSQL service availability and `.env` `SQL_*` credentials.
   - *Module / Import Attribute Error*: Verify Node.js `>= 20.19` and execute via `npm run dev` rather than direct file execution.
   - *Port Collision (`EADDRINUSE`)*: Override `PORT` in `.env`.
