@@ -1,119 +1,135 @@
-# Exceed — Private Java Practice Platform
+# Exceed — Runtime & Deployment Specification
 
-**Exceed** is a dark-mode, invite-only Java coding practice platform built with React, TypeScript, Express, Drizzle ORM (PostgreSQL), and the OnlineCompiler Judge0 execution API.
-
-- **Role-based portals**: Separate views for **Students** (practice workspace, code editor, sample/hidden test runs, daily streak & leaderboard), **Teachers** (read-only student progress and code review), and **Admins** (single & batch Student/Teacher ID + PIN generation, credential CSV export, problem authoring, and admin ID management).
-- **Private ID + PIN authentication**: No public sign-up—Administrators issue Member IDs (`STU-101`, `TCH-101`, etc.) and PINs.
-- **Java code execution**: Runs `Main.java` against sample and hidden test suites using the OnlineCompiler Judge0 endpoint (`X-Auth-Token`).
+Full-stack TypeScript runtime combining an Express HTTP/API gateway, Vite SPA bundle, PostgreSQL relational persistence via Drizzle ORM, scrypt + HMAC-SHA256 tiered RBAC session verification, and an external `OnlineCompiler` Judge0-compatible JVM execution proxy.
 
 ---
 
-## Prerequisites
+## System Prerequisites
 
-Before running locally in VS Code, make sure you have:
-
-1. **Node.js v20.19+ or v22+** (required for Vite 8 and JSON import attributes; check with `node -v`).
-2. **PostgreSQL** installed locally (or a hosted PostgreSQL database such as Neon, Supabase, or Cloud SQL).
-3. **OnlineCompiler Judge0 API key** (`JUDGE0_API_KEY`) for compiling and running Java submissions.
+| Component | Requirement | Verification |
+| --- | --- | --- |
+| **Runtime** | Node.js `>= 20.19` or `22.x` (ESM + JSON import attributes) | `node -v` |
+| **Persistence** | PostgreSQL `>= 15` instance (local socket or TCP host) | `psql --version` |
+| **Execution Gateway** | `OnlineCompiler` Judge0-compatible API token (`X-Auth-Token`) | Provisioned via `JUDGE0_API_KEY` |
 
 ---
 
-## Running Locally in VS Code
+## Local Environment Provisioning (VS Code)
 
-> **Important:** Do **not** open `index.html` with VS Code Live Server or click the VS Code Play/Code Runner button on individual `.ts` files. Always start the app from the terminal via **`npm run dev`** (which runs `server.ts`, serving both the backend API and the React frontend).
+> **Execution Constraint:** Bypass IDE single-file runners and static HTML previews. The frontend bundle depends on server-mounted middleware, `/api/*` proxies, and PostgreSQL pool initialization inside `server.ts`.
 
-### 1. Clone and install dependencies
+### 1. Dependency Resolution
 
-Open the project folder in VS Code, then open the integrated terminal (**Terminal → New Terminal**):
+Open an integrated terminal at the repository root and install the dependency tree:
 
 ```bash
 npm install
 ```
 
-### 2. Configure environment variables (`.env`)
+### 2. Environment Matrix (`.env`)
 
-Copy `.env.example` to `.env` in the project root:
+Replicate the template manifest:
 
 ```bash
 cp .env.example .env
 ```
 
-Fill in `.env` with your local PostgreSQL and code-runner settings:
+Populate the private runtime variables:
 
 ```env
 PORT=3000
 
-# Local or hosted PostgreSQL connection
+# Relational Persistence (PostgreSQL)
 SQL_HOST=localhost
-SQL_USER=postgres
-SQL_PASSWORD=your_postgres_password
-SQL_DB_NAME=exceed
+SQL_USER=<pg_role>
+SQL_PASSWORD=<pg_secret>
+SQL_DB_NAME=<target_database>
 
-# Used by drizzle-kit when pushing the schema
-SQL_ADMIN_USER=postgres
-SQL_ADMIN_PASSWORD=your_postgres_password
+# Schema Push Credentials (drizzle-kit)
+SQL_ADMIN_USER=<pg_admin_role>
+SQL_ADMIN_PASSWORD=<pg_admin_secret>
 
-# Java code execution (OnlineCompiler Judge0-compatible endpoint)
+# External JVM Compilation & Evaluation Proxy
 JUDGE0_API_URL=https://api.onlinecompiler.io/api/judge0
-JUDGE0_API_KEY=your_onlinecompiler_api_key
+JUDGE0_API_KEY=<x_auth_token>
 
-# Optional: pre-configure Admin credentials (leave blank to claim Admin in UI on first launch)
+# Tier-0 Bootstrap Override (omit to invoke first-run claim flow)
 ADMIN_MEMBER_ID=
 ADMIN_PIN=
 ```
 
-*(Make sure the database named in `SQL_DB_NAME` already exists in PostgreSQL before pushing the schema.)*
+Ensure the target catalog defined in `SQL_DB_NAME` is initialized in PostgreSQL prior to schema synchronization.
 
-### 3. Push the database schema (first time only)
+### 3. Schema Synchronization
+
+Push the Drizzle relational schema (`users`, `problems`, `submissions`) to the target PostgreSQL instance:
 
 ```bash
 npx drizzle-kit push --config=src/db/drizzle.config.ts
 ```
 
-### 4. Start the application
+### 4. Process Boot
+
+Start the integrated development server (`tsx server.ts`):
 
 ```bash
 npm run dev
 ```
 
-Once you see `Exceed server listening on http://0.0.0.0:3000`, open **`http://localhost:3000`** in your browser.
-
-To run a production build instead (requires Node.js 22+):
+For compiled production execution (requires Node.js `22.x` native type-stripping):
 
 ```bash
 npm run build
 npm start
 ```
 
----
-
-## First-Time Sign-In Flow
-
-1. On the landing page, select your role (**Student**, **Teacher**, or **Admin**).
-2. **Admin setup**:
-   - If `ADMIN_MEMBER_ID` and `ADMIN_PIN` are set in `.env`, sign in under **Admin** using those credentials.
-   - If they are left blank, select **Admin** and complete the one-time initial Admin setup form directly in the browser.
-3. **Create Student & Teacher IDs**:
-   - Inside the Admin portal, generate individual or batch Student/Teacher IDs and PINs, then export credentials to CSV if needed.
-   - Share the Member ID and PIN with Students and Teachers so they can sign in under their respective roles.
+Target endpoint: `http://localhost:3000` (health probe: `GET /api/health`).
 
 ---
 
-## Project Structure
+## Auth & RBAC Initialization Protocol
 
-- `server.ts` — Main Express server entry point (API routes, auth, Judge0 proxy, Vite middleware / static serving)
-- `index.html` — HTML entry point
-- `src/App.tsx` & `src/components/` — React UI (`LoginView`, `StudentView`, `TeacherView`, `AdminView`, `JavaCodeEditor`, `StreakLeaderboard`)
-- `src/db/` — Drizzle ORM PostgreSQL connection (`index.ts`), schema (`schema.ts`), queries (`repository.ts`), and starter Java problems (`seedProblems.ts`)
-- `src/server/` — Session/PIN auth (`auth.ts`) and OnlineCompiler Judge0 runner (`judge0.ts`)
-- `src/utils/` — Pure helpers and `node:test` unit tests
+1. **Tier-0 Access (`admin`)**:
+   - **Pre-provisioned**: Set `ADMIN_MEMBER_ID` and `ADMIN_PIN` in `.env` and authenticate under the privileged selector.
+   - **Dynamic Claim**: Leave both variables unset to unlock the single-use `POST /api/auth/bootstrap-admin` initializer on first boot.
+2. **Tiered Identity Provisioning**:
+   - From the Tier-0 console, provision scoped credentials (`role` tiers & scrypt-hashed PINs) individually or in batch manifests, with optional RFC-4180 CSV export.
+3. **Session Mechanics**:
+   - Stateless `HttpOnly` cookie (`exceed_session`) paired with `Authorization: Bearer` tokens and `X-Requested-With: Exceed` mutation verification.
 
 ---
 
-## Troubleshooting
+## Module Topology
 
-- **Database connection error on startup**: Verify PostgreSQL is running, the database exists, and `SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, and `SQL_DB_NAME` are set in `.env`.
-- **`tsx` or module syntax errors**: Ensure you ran `npm install`, are using Node.js 20.19+ / 22+, and started the app with `npm run dev` (not VS Code's Play button).
-- **Port 3000 already in use**: Set `PORT=3001` in `.env` and open `http://localhost:3001`.
-- **Service Error when running Java code**: Verify `JUDGE0_API_KEY` is valid and `JUDGE0_API_URL` is set to `https://api.onlinecompiler.io/api/judge0`.
-- **Never commit `.env`**: `.gitignore` excludes `.env*` files so your passwords and API keys stay private when pushing or forking on GitHub.
+```text
+├── server.ts                  # Express app, RBAC routes, Vite dev / dist static handler
+├── index.html                 # SPA document shell
+├── vite.config.ts             # Vite + Tailwind v4 bundler configuration
+├── .env.example               # Runtime environment variable schema
+├── firebase-applet-config.json
+└── src/
+    ├── App.tsx                # Session hydration & role-gated router
+    ├── api/client.ts          # Typed fetch wrapper with custom request headers
+    ├── components/            # Tiered UI views, code editor, telemetry & standings modules
+    ├── db/                    # pg Pool, Drizzle schema, repository queries & seed payloads
+    ├── server/                # scrypt/HMAC auth primitives & Judge0/OnlineCompiler client
+    └── utils/                 # Pure normalization, streak, ID synthesis & node:test specs
+```
+
+---
+
+## Verification & Diagnostics
+
+- **Unit Test Suite**:
+  ```bash
+  npx --yes tsx --test src/server/auth.test.ts src/utils/envAdmin.test.ts src/utils/roleSelection.test.ts src/utils/memberId.test.ts src/utils/streak.test.ts src/utils/judge.test.ts
+  ```
+- **Type Check & Production Bundle**:
+  ```bash
+  npm run lint && npm run build
+  ```
+- **Common Faults**:
+  - *Connection / Pool Fault on Boot*: Confirm PostgreSQL service availability and `.env` `SQL_*` credentials.
+  - *Module / Import Attribute Error*: Verify Node.js `>= 20.19` and execute via `npm run dev` rather than direct file execution.
+  - *Port Collision (`EADDRINUSE`)*: Override `PORT` in `.env`.
+  - *Upstream `403` / `404` on Evaluation*: Verify `JUDGE0_API_KEY` (`X-Auth-Token`) and `JUDGE0_API_URL=https://api.onlinecompiler.io/api/judge0`.
