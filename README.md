@@ -53,12 +53,12 @@ SQL_ADMIN_PASSWORD=<pg_admin_secret>
 JUDGE0_API_URL=https://api.onlinecompiler.io/api/judge0
 JUDGE0_API_KEY=<x_auth_token>
 
-# Tier-0 Bootstrap Override (omit to invoke first-run claim flow)
-ADMIN_MEMBER_ID=
-ADMIN_PIN=
+# Tier-0 Bootstrap Override (omit to invoke first-run claim flow; wrap values containing # or $ in double quotes)
+ADMIN_MEMBER_ID=""
+ADMIN_PIN=""
 ```
 
-Ensure the target catalog defined in `SQL_DB_NAME` is initialized in PostgreSQL prior to schema synchronization.
+Ensure the target catalog defined in `SQL_DB_NAME` is initialized in PostgreSQL prior to schema synchronization. Wrap any `.env` value containing `#` or `$` in double quotes (`"..."`) so `dotenv` does not truncate it as an inline comment.
 
 ### 3. Schema Synchronization
 

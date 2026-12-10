@@ -19,11 +19,13 @@ export default function App() {
   const [needsAdminSetup, setNeedsAdminSetup] = useState(false);
   const [envAdminConfigured, setEnvAdminConfigured] = useState(false);
   const [hydratingSession, setHydratingSession] = useState(true);
+  const [sessionError, setSessionError] = useState<string | null>(null);
   const authEpochRef = useRef(0);
 
   const hydrateSession = useCallback(async () => {
     const requestEpoch = authEpochRef.current;
     try {
+      setSessionError(null);
       const session = await apiRequest<SessionResponse>('/api/auth/session');
       if (authEpochRef.current !== requestEpoch) {
         return;
@@ -37,9 +39,14 @@ export default function App() {
         setToken(null);
         setUser(null);
       }
-    } catch {
+    } catch (err) {
       if (authEpochRef.current === requestEpoch) {
         setNeedsAdminSetup(false);
+        setSessionError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to reach the server or database.'
+        );
       }
     } finally {
       setHydratingSession(false);
@@ -52,6 +59,7 @@ export default function App() {
 
   const handleAuthenticated = (nextToken: string, nextUser: AuthUser) => {
     authEpochRef.current += 1;
+    setSessionError(null);
     setToken(nextToken);
     setUser(nextUser);
     setNeedsAdminSetup(false);
@@ -73,6 +81,38 @@ export default function App() {
         <div className="relative z-10 mx-auto flex min-h-screen max-w-[1280px] items-center justify-center px-6">
           <div className="cosmic-panel rounded-xl px-6 py-4 text-sm text-slate-300">
             Restoring Exceed session...
+          </div>
+        </div>
+      ) : sessionError ? (
+        <div className="relative z-10 mx-auto flex min-h-screen max-w-[640px] items-center justify-center px-6">
+          <div
+            role="alert"
+            className="cosmic-panel w-full rounded-2xl border border-rose-500/40 p-7 space-y-4"
+          >
+            <h1 className="font-display text-xl font-semibold text-rose-200">
+              Database or Server Connection Error
+            </h1>
+            <p className="text-sm leading-relaxed text-slate-300">
+              {sessionError}
+            </p>
+            <p className="text-xs leading-relaxed text-slate-400">
+              If running locally, make sure PostgreSQL is running,{' '}
+              <span className="font-mono text-slate-200">
+                SQL_HOST / SQL_USER / SQL_PASSWORD / SQL_DB_NAME
+              </span>{' '}
+              are set in <span className="font-mono text-slate-200">.env</span>, and
+              the database schema has been pushed.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setHydratingSession(true);
+                void hydrateSession();
+              }}
+              className="rounded-lg bg-indigo-500 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-400"
+            >
+              Retry Connection
+            </button>
           </div>
         </div>
       ) : !token || !user ? (

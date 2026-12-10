@@ -123,7 +123,10 @@ async function createApp() {
       });
     } catch (error) {
       console.error('Auth session check error:', error);
-      return res.status(500).json({ error: 'Unable to restore session.' });
+      return res.status(500).json({
+        error:
+          'Unable to connect to PostgreSQL or load the users table. Verify SQL_HOST, SQL_USER, SQL_PASSWORD, SQL_DB_NAME, and push the database schema.',
+      });
     }
   });
 
@@ -307,7 +310,12 @@ async function createApp() {
       return res.json({ token, user });
     } catch (error) {
       console.error('Login failed:', error);
-      return res.status(500).json({ error: 'Sign-in failed. Please try again.' });
+      const message =
+        error instanceof Error &&
+        /Failed to (look up|synchronize|verify)/i.test(error.message)
+          ? 'Database connection failed. Check SQL_HOST, SQL_USER, SQL_PASSWORD, SQL_DB_NAME and ensure schema tables exist.'
+          : 'Sign-in failed. Please try again.';
+      return res.status(500).json({ error: message });
     }
   });
 
