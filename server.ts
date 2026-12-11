@@ -918,7 +918,7 @@ async function createApp() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Exceed server listening on http://0.0.0.0:${PORT}`);
+    console.log(`Exceed server listening on http://localhost:${PORT}`);
   });
 }
 
